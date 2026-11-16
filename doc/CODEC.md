@@ -273,6 +273,33 @@ model.
 Each came back the same; so did the 40 files named `.ani` there that are
 not ANIs (107 MB: 63.82%, xz 65.75%).
 
+### The true-colour model (32-bit cursors, WebP's colours)
+
+`TrueRows` codes each byte of a 24- or 32-bit bitmap with 32 sets of
+counters on its neighbours, the frame before, a smaller size of the same
+frame, the channels already coded and an adaptive linear predictor, plus,
+in stream version 9:
+
+- how busy the place is (the neighbours' differences, log-quantized);
+- a blend of six predictions (gradient, average, the linear predictor,
+  the gradient along the upper right, the frame before moved as the
+  neighbours moved, and WebP's own prediction), each weighted by
+  1/(1+e)^2 with e its errors at the four neighbours above and left;
+- for seven predictions, at each bit, where the prediction lies from the
+  middle of the values the bits so far leave (-64..63), with how sure the
+  blend is or how busy the place: counters that learn the same thing at
+  every brightness;
+- three mixers (by the channel and what is known, by how busy the place
+  is, by the blend's value) and one over them.
+
+| | before | stream 9 now |
+|---|---|---|
+| the 26 ANIs above | 686,605 (5.31%) | 660,145 (5.11%) |
+| the 17 WebPs of the bench | 11,434,383 (79.27%) | 11,326,268 (78.52%) |
+
+It is about 2.5 times slower on true-colour images (abydos.webp, alpha
+planes: 115 s -> 300 s).
+
 ## IFF ANIM (`pas/paiaiff.pas`)
 
 An Amiga ANIM is a FORM ANIM of FORM ILBMs: the first frame as a BODY
@@ -498,7 +525,8 @@ symbols after it, knowing every pixel:
 | version 9 before | 12,325,095 | 85.45% |
 | palette images, pixels first | 11,886,765 | 82.41% |
 | true colour and alpha planes too | 11,476,662 | 79.57% |
-| the codes and the token's type knowing the pixels | **11,434,383** | **79.27%** |
+| the codes and the token's type knowing the pixels | 11,434,383 | 79.27% |
+| the true-colour model's blend and mixers (ANI) | **11,326,268** | **78.52%** |
 
 paq8px -8 does not read WebP: 94.93% on this set. Lossless frames made
 from GIFs: ff_statue 79.2% -> 66.5%, ff_example2s 79.9% -> 63.3%; the
