@@ -91,6 +91,18 @@ check "x -f with the same output twice: rc 1" test "$(rc "$PAIA" x -f "$W/paia/g
 check "an output that is another input (a GIF named q.paia): refused" bash -c "
   cp '$W/in/grad_gif.gif' '$W/q.paia' && cp '$W/in/grad_gif.gif' '$W/q.gif' &&
   ! '$PAIA' a -f -th 1 '$W/q.gif' '$W/q.paia' 2> '$W/q.txt' && grep -q 'q.paia: also an input' '$W/q.txt'"
+mkdir -p "$W/self"; cp "$G" "$W/self/x.gif"; cp "$W/g.paia" "$W/self/y.paia"
+ln "$W/self/x.gif" "$W/self/hard.gif"; ln -s x.gif "$W/self/soft.gif"
+self() {   # self <arguments...>: refused as its own input, rc 1
+  (cd "$W/self" && "$PAIA" "$@" > /dev/null 2> ../self.txt; [ $? -eq 1 ]) && grep -q 'is the input itself' "$W/self.txt"
+}
+check "a -f x.gif -o x.gif: refused" self a -f x.gif -o x.gif
+check "  the same without -f, and with -n" bash -c "cd '$W/self' && ! '$PAIA' a x.gif -o x.gif && ! '$PAIA' a -n -f x.gif -o x.gif"
+check "  by another spelling (./x.gif)" self a -f x.gif -o ./x.gif
+check "  by a hard link to it" self a -f x.gif -o hard.gif
+check "  by a symbolic link to it" self a -f x.gif -o soft.gif
+check "x -f y.paia -o y.paia: refused" self x -f y.paia -o y.paia
+check "  and both inputs are as they were" bash -c "cmp -s '$G' '$W/self/x.gif' && cmp -s '$W/g.paia' '$W/self/y.paia'"
 check "x -th 8 of 24 files into one folder, 5 times: no job trips on another's temporary" bash -c "
   mkdir -p '$W/many' && for i in \$(seq 24); do cp '$W/paia/ffmpeg_anim_gif.paia' '$W/many/m'\$i.paia; done &&
   for r in 1 2 3 4 5; do '$PAIA' x -q -f -th 8 '$W'/many/*.paia -o '$W/manyx/' || exit 1; done &&

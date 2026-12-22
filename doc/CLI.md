@@ -241,6 +241,9 @@ The summary: `command`, `files`, `failed`, `bugs`, `bytes_in`, `bytes_out`,
 
 ## Choices, and why
 
+- **The input is never the output**, not even with `-f`: `paia a -f x.gif -o
+  x.gif` would replace the original with its `.paia`. The same goes for `x`,
+  and on Unix for a hard or symbolic link to the input.
 - **An existing output is refused without `-f`.** Otherwise
   `paia a -o a.paia b.gif` silently replaces `a.paia`.
 - **`-o` behaves like the destination of `cp`**: an existing directory or a

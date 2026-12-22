@@ -498,11 +498,27 @@ begin
   Result.Sorted := True;
 end;
 
+{ The same file under two names (a hard or symbolic link). On Windows only
+  the text of the names is compared (PathKey). }
+function SameFileAs(const a, b: string): Boolean;
+{$ifdef UNIX} var sa, sb: Stat; {$endif}
+begin
+  {$ifdef UNIX}
+  FillChar(sa, SizeOf(sa), 0);
+  FillChar(sb, SizeOf(sb), 0);
+  Result := (fpStat(a, sa) = 0) and (fpStat(b, sb) = 0) and
+            (sa.st_dev = sb.st_dev) and (sa.st_ino = sb.st_ino);
+  {$else}
+  Result := False;
+  {$endif}
+end;
+
 { Takes path as the output of the current job. Without this, with -f two
   inputs with the same output (a.gif and a.GIF, or the same name from two
   folders with --output-dir) both said they were written, and only the last
   one was there; one could also replace another job's input before it was
-  read. False, and the job failed, if the path is another job's. }
+  read. False, and the job failed, if the path is another job's, or its own
+  input: -f replaced the original with its .paia (paia a -f x.gif -o x.gif). }
 function Claim(const path: string): Boolean;
 var key: string; i, j, k: Integer;
 begin
@@ -518,10 +534,12 @@ begin
     if inKeys.Find(key, i) then begin
       while (i > 0) and (inKeys[i - 1] = key) do Dec(i);
       while (i < inKeys.Count) and (inKeys[i] = key) do begin
-        if PtrInt(inKeys.Objects[i]) <> k then begin Fail(path + ': also an input of this run'); Exit; end;
-        Inc(i);
+        if PtrInt(inKeys.Objects[i]) = k then Fail(path + ': is the input itself')
+        else Fail(path + ': also an input of this run');
+        Exit;
       end;
     end;
+    if SameFileAs(path, jobs[k].name) then begin Fail(path + ': is the input itself (a link to it)'); Exit; end;
     outKeys.AddObject(key, TObject(PtrInt(k)));
     Result := True;
   finally
